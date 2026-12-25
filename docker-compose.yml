@@ -1,0 +1,13 @@
+services:
+  pgvector:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: supportrag
+      POSTGRES_USER: supportrag
+      POSTGRES_PASSWORD: supportrag
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgvector-data:/var/lib/postgresql/data
+volumes:
+  pgvector-data:

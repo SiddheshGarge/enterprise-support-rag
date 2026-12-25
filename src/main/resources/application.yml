@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: enterprise-support-rag
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY:}
+      chat:
+        options:
+          model: gpt-4o-mini
+      embedding:
+        options:
+          model: text-embedding-3-small
+    vectorstore:
+      pgvector:
+        index-type: HNSW
+        distance-type: COSINE_DISTANCE
+        dimensions: 1536
+        initialize-schema: true
+  datasource:
+    url: jdbc:postgresql://${PGHOST:localhost}:${PGPORT:5432}/${PGDATABASE:supportrag}
+    username: ${PGUSER:supportrag}
+    password: ${PGPASSWORD:supportrag}
+supportrag:
+  retrieval:
+    top-k: 4
+    similarity-threshold: 0.5
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics

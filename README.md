@@ -52,6 +52,36 @@ export OPENAI_API_KEY=sk-...
 mvn spring-boot:run
 ```
 
+## API
+
+| Endpoint | Request | Response |
+|---|---|---|
+| `POST /api/documents` | `{"title", "source", "content"}` — all required, `content` ≤ 200,000 chars | `202 {"title", "chunksIndexed"}` |
+| `POST /api/chat` | `{"question"}` — required, ≤ 2,000 chars | `200 {"answer", "citations": [{"title", "source"}]}` |
+| `GET /api/health` | — | `200 {"status": "UP"}` |
+
+Invalid requests (blank fields, oversized question/content) fail Bean Validation
+and return `400`. When no retrieved chunk clears the similarity threshold,
+`/api/chat` returns `200` with an explicit "I don't know based on the available
+documents." answer and an empty `citations` list — the chat model is not called.
+Citations are de-duplicated by title/source, so several chunks from one document
+produce a single citation.
+
+## Configuration
+
+| Property | Default | Purpose |
+|---|---|---|
+| `supportrag.retrieval.top-k` | `4` | Max chunks retrieved per question |
+| `supportrag.retrieval.similarity-threshold` | `0.5` (`0.1` in `stub` profile) | Minimum cosine similarity for a chunk to count as relevant |
+| `spring.ai.openai.chat.options.model` | `gpt-4o-mini` | Chat model (real mode) |
+| `spring.ai.openai.embedding.options.model` | `text-embedding-3-small` | Embedding model (real mode) |
+| `spring.ai.vectorstore.pgvector.*` | HNSW, cosine, 1536 dims | pgvector index settings (real mode) |
+
+Actuator `health`, `info` and `metrics` endpoints are exposed under
+`/actuator/`. The `stub` profile excludes the OpenAI, pgvector and datasource
+auto-configurations and substitutes deterministic hash embeddings (256-dim
+bag-of-words), a fixed-response chat model and an in-memory vector store.
+
 ## Design decisions
 
 - **Citations are first-class.** Every chunk carries `title`/`source` metadata from

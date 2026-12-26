@@ -45,4 +45,21 @@ class SupportControllerTest {
                 .content("{\"question\":\"" + longQuestion + "\"}"))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void rejectsBlankQuestion() throws Exception {
+        mockMvc.perform(post("/api/chat").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"question\":\"   \"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsDocumentWithBlankFields() throws Exception {
+        mockMvc.perform(post("/api/documents").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"\",\"source\":\"kb/leave.md\",\"content\":\"Leave policy text.\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/documents").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"Leave Policy\",\"source\":\"kb/leave.md\",\"content\":\"\"}"))
+                .andExpect(status().isBadRequest());
+    }
 }

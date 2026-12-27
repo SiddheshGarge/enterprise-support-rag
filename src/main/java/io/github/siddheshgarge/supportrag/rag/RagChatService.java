@@ -29,6 +29,18 @@ public class RagChatService {
     public RagChatService(VectorStore vectorStore, ChatModel chatModel,
                           @Value("${supportrag.retrieval.top-k:4}") int topK,
                           @Value("${supportrag.retrieval.similarity-threshold:0.5}") double similarityThreshold) {
+        // Fail fast on misconfiguration: an out-of-range value would otherwise
+        // surface later as an obscure search error, or silently retrieve
+        // nothing/everything and look like a model-quality problem.
+        if (topK < 1) {
+            throw new IllegalArgumentException(
+                    "supportrag.retrieval.top-k must be at least 1, was " + topK);
+        }
+        if (Double.isNaN(similarityThreshold) || similarityThreshold < 0.0 || similarityThreshold > 1.0) {
+            throw new IllegalArgumentException(
+                    "supportrag.retrieval.similarity-threshold must be between 0.0 and 1.0, was "
+                            + similarityThreshold);
+        }
         this.vectorStore = vectorStore;
         this.chatModel = chatModel;
         this.topK = topK;

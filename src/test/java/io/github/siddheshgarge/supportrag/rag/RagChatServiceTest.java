@@ -1,6 +1,7 @@
 package io.github.siddheshgarge.supportrag.rag;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -116,5 +117,33 @@ class RagChatServiceTest {
 
         assertThat(answer.citations())
                 .containsExactly(new RagChatService.Citation("untitled", ""));
+    }
+
+    @Test
+    void rejectsTopKBelowOneAtStartup() {
+        assertThatThrownBy(() -> new RagChatService(
+                mock(VectorStore.class), mock(ChatModel.class), 0, 0.5))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("supportrag.retrieval.top-k must be at least 1, was 0");
+    }
+
+    @Test
+    void rejectsSimilarityThresholdOutsideZeroToOneAtStartup() {
+        assertThatThrownBy(() -> new RagChatService(
+                mock(VectorStore.class), mock(ChatModel.class), 4, 1.5))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(
+                        "supportrag.retrieval.similarity-threshold must be between 0.0 and 1.0, was 1.5");
+        assertThatThrownBy(() -> new RagChatService(
+                mock(VectorStore.class), mock(ChatModel.class), 4, Double.NaN))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("supportrag.retrieval.similarity-threshold");
+    }
+
+    @Test
+    void acceptsBoundaryRetrievalSettings() {
+        // top-k of 1 and thresholds at both ends of the cosine range are valid.
+        new RagChatService(mock(VectorStore.class), mock(ChatModel.class), 1, 0.0);
+        new RagChatService(mock(VectorStore.class), mock(ChatModel.class), 1, 1.0);
     }
 }

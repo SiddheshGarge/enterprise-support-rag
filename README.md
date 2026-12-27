@@ -71,8 +71,8 @@ produce a single citation.
 
 | Property | Default | Purpose |
 |---|---|---|
-| `supportrag.retrieval.top-k` | `4` | Max chunks retrieved per question |
-| `supportrag.retrieval.similarity-threshold` | `0.5` (`0.1` in `stub` profile) | Minimum cosine similarity for a chunk to count as relevant |
+| `supportrag.retrieval.top-k` | `4` | Max chunks retrieved per question (must be ≥ 1) |
+| `supportrag.retrieval.similarity-threshold` | `0.5` (`0.1` in `stub` profile) | Minimum cosine similarity for a chunk to count as relevant (must be 0.0–1.0) |
 | `spring.ai.openai.chat.options.model` | `gpt-4o-mini` | Chat model (real mode) |
 | `spring.ai.openai.embedding.options.model` | `text-embedding-3-small` | Embedding model (real mode) |
 | `spring.ai.vectorstore.pgvector.*` | HNSW, cosine, 1536 dims | pgvector index settings (real mode) |
@@ -92,7 +92,9 @@ bag-of-words), a fixed-response chat model and an in-memory vector store.
   the default profile uses OpenAI + pgvector via Spring AI auto-configuration.
   Same service code either way — tests run fully offline in CI.
 - **Input guardrails.** Bean validation caps question/document size; retrieval
-  `top-k` and threshold are externalised in `application.yml`.
+  `top-k` and threshold are externalised in `application.yml` and validated at
+  startup, so a misconfigured value fails fast instead of silently retrieving
+  nothing (or everything).
 - **Actuator** health/metrics endpoints exposed for production monitoring.
 
 ## Roadmap

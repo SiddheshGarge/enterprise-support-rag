@@ -19,7 +19,8 @@ public class RagChatService {
     public record Citation(String title, String source) {}
     public record Answer(String answer, List<Citation> citations) {}
 
-    static final String DONT_KNOW = "I don't know based on the available documents.";
+    /** The refusal answer returned when no chunk clears the threshold. */
+    public static final String DONT_KNOW = "I don't know based on the available documents.";
 
     private final VectorStore vectorStore;
     private final ChatModel chatModel;

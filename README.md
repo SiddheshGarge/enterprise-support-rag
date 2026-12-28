@@ -97,10 +97,28 @@ bag-of-words), a fixed-response chat model and an in-memory vector store.
   nothing (or everything).
 - **Actuator** health/metrics endpoints exposed for production monitoring.
 
+## Evaluation
+
+`eval/EvalHarness` runs a golden set of `EvalCase`s through the real
+`RagChatService` and scores every answer deterministically — no LLM judge, so
+results reproduce offline and in CI:
+
+- **Citation recall** — fraction of expected document titles actually cited.
+- **Answer-term coverage** — fraction of expected terms present in the answer
+  (case-insensitive).
+- **Refusal correctness** — the service refuses exactly on the cases the
+  documents do not cover, and answers the ones they do.
+
+A case passes only when all three are perfect; partial scores and the missing
+citations/terms are reported per case, and the report aggregates pass rate and
+mean scores with a one-line `summary()` for CI logs. Answering a refusal case
+scores zero — that is the hallucination the guardrail exists to prevent.
+
 ## Roadmap
 
 - [x] Ingestion, chunking, embeddings, vector search, cited answers, guardrails
-- [ ] Evaluation harness (faithfulness / answer-relevance scoring on a golden set)
+- [ ] Evaluation harness — core scoring (citation recall / answer-term coverage /
+  refusal correctness) done; golden-set file and faithfulness scoring next
 - [ ] Observability: token/cost metrics, retrieval tracing (Micrometer + OpenTelemetry)
 - [ ] Hybrid search (BM25 + vector) and re-ranking
 - [ ] Streaming responses and conversation memory

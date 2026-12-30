@@ -1,0 +1,9 @@
+# Golden set for the sample documents in the README (Leave Policy, VPN Setup).
+# One EvalCase per line; see GoldenSetLoader for the format. Grow this file as
+# documents are added, and keep refusal cases for questions the documents do
+# not cover: answering one of those is the hallucination the guardrail prevents.
+{"question": "How many days of annual leave do employees get?", "expectedCitationTitles": ["Leave Policy"], "expectedAnswerTerms": ["24 days"]}
+{"question": "How far ahead do I need to apply for annual leave?", "expectedCitationTitles": ["Leave Policy"], "expectedAnswerTerms": ["5 days"]}
+{"question": "How do I connect to the company VPN?", "expectedCitationTitles": ["VPN Setup"], "expectedAnswerTerms": ["SSO"]}
+{"question": "What is the cafeteria menu today?", "expectRefusal": true}
+{"question": "What is the CEO's home address?", "expectRefusal": true}

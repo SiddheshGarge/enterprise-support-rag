@@ -114,11 +114,18 @@ citations/terms are reported per case, and the report aggregates pass rate and
 mean scores with a one-line `summary()` for CI logs. Answering a refusal case
 scores zero — that is the hallucination the guardrail exists to prevent.
 
+Cases live in a JSON Lines golden set (`src/main/resources/eval/golden-set.jsonl`,
+one case per line, `#` comments allowed) loaded by `eval/GoldenSetLoader`, so
+growing the set is a reviewable file change, not a code change. Loading is
+strict: unknown fields, wrong types, invalid cases and duplicate questions fail
+with the line number, because a silently skipped case would quietly change what
+the score means.
+
 ## Roadmap
 
 - [x] Ingestion, chunking, embeddings, vector search, cited answers, guardrails
 - [ ] Evaluation harness — core scoring (citation recall / answer-term coverage /
-  refusal correctness) done; golden-set file and faithfulness scoring next
+  refusal correctness) and JSONL golden-set loading done; faithfulness scoring next
 - [ ] Observability: token/cost metrics, retrieval tracing (Micrometer + OpenTelemetry)
 - [ ] Hybrid search (BM25 + vector) and re-ranking
 - [ ] Streaming responses and conversation memory

@@ -17,7 +17,21 @@ import org.springframework.stereotype.Service;
 public class RagChatService {
 
     public record Citation(String title, String source) {}
-    public record Answer(String answer, List<Citation> citations) {}
+
+    /**
+     * @param retrievedContext text of the chunks the answer was grounded on,
+     *                         for faithfulness evaluation; internal only, the
+     *                         API layer does not expose it to callers
+     */
+    public record Answer(String answer, List<Citation> citations, List<String> retrievedContext) {
+        public Answer {
+            retrievedContext = retrievedContext == null ? List.of() : List.copyOf(retrievedContext);
+        }
+
+        public Answer(String answer, List<Citation> citations) {
+            this(answer, citations, List.of());
+        }
+    }
 
     /** The refusal answer returned when no chunk clears the threshold. */
     public static final String DONT_KNOW = "I don't know based on the available documents.";
@@ -72,6 +86,7 @@ public class RagChatService {
                 .map(h -> new Citation(String.valueOf(h.getMetadata().getOrDefault("title", "untitled")),
                                        String.valueOf(h.getMetadata().getOrDefault("source", ""))))
                 .distinct().toList();
-        return new Answer(answer, citations);
+        List<String> retrievedContext = hits.stream().map(Document::getText).toList();
+        return new Answer(answer, citations, retrievedContext);
     }
 }

@@ -16,10 +16,16 @@ import org.springframework.ai.vectorstore.VectorStore;
 class EvalHarnessTest {
 
     private static RagChatService.Answer answer(String text, String... citationTitles) {
+        // Default: the retrieved context supports the answer word for word.
+        return answerWithContext(text, text, citationTitles);
+    }
+
+    private static RagChatService.Answer answerWithContext(
+            String text, String context, String... citationTitles) {
         List<RagChatService.Citation> citations = java.util.Arrays.stream(citationTitles)
                 .map(title -> new RagChatService.Citation(title, "kb/" + title + ".md"))
                 .toList();
-        return new RagChatService.Answer(text, citations);
+        return new RagChatService.Answer(text, citations, List.of(context));
     }
 
     @Test
@@ -40,6 +46,50 @@ class EvalHarnessTest {
         assertThat(result.answerTermCoverage()).isEqualTo(1.0);
         assertThat(result.missingCitationTitles()).isEmpty();
         assertThat(result.missingAnswerTerms()).isEmpty();
+        assertThat(result.faithfulness()).isEqualTo(1.0);
+        assertThat(result.unsupportedTerms()).isEmpty();
+        assertThat(result.unsupportedNumbers()).isEmpty();
+    }
+
+    @Test
+    void hallucinatedNumberFailsEvenWhenCitationsAndTermsArePerfect() {
+        RagChatService service = mock(RagChatService.class);
+        when(service.ask("How many days of annual leave do I get?"))
+                .thenReturn(answerWithContext(
+                        "You get 24 days of annual leave, plus a 5000 bonus.",
+                        "Employees get 24 days of annual leave each year.",
+                        "Leave Policy"));
+
+        EvalHarness.CaseResult result = new EvalHarness(service).evaluate(List.of(
+                EvalCase.answerable("How many days of annual leave do I get?",
+                        List.of("Leave Policy"), List.of("24 days"))))
+                .results().get(0);
+
+        assertThat(result.citationRecall()).isEqualTo(1.0);
+        assertThat(result.answerTermCoverage()).isEqualTo(1.0);
+        assertThat(result.unsupportedNumbers()).containsExactly("5000");
+        assertThat(result.passed()).isFalse();
+    }
+
+    @Test
+    void unsupportedWordsAreReportedButDoNotFailTheCase() {
+        RagChatService service = mock(RagChatService.class);
+        when(service.ask("How many days of annual leave do I get?"))
+                .thenReturn(answerWithContext(
+                        "You get 24 days of annual leave, enjoy your holiday.",
+                        "Employees are entitled to 24 days of annual leave each year.",
+                        "Leave Policy"));
+
+        EvalHarness.CaseResult result = new EvalHarness(service).evaluate(List.of(
+                EvalCase.answerable("How many days of annual leave do I get?",
+                        List.of("Leave Policy"), List.of("24 days"))))
+                .results().get(0);
+
+        // Honest paraphrase: faithfulness below 1.0 is a triage signal,
+        // not a failure; only unsupported numbers gate the pass.
+        assertThat(result.faithfulness()).isLessThan(1.0);
+        assertThat(result.unsupportedTerms()).containsExactly("enjoy", "holiday");
+        assertThat(result.passed()).isTrue();
     }
 
     @Test
@@ -74,6 +124,8 @@ class EvalHarnessTest {
 
         assertThat(report.passed()).isEqualTo(1);
         assertThat(report.refusalAccuracy()).isEqualTo(1.0);
+        // A refusal makes no claims, so it is trivially faithful.
+        assertThat(report.results().get(0).faithfulness()).isEqualTo(1.0);
     }
 
     @Test
@@ -132,7 +184,8 @@ class EvalHarnessTest {
         // Term coverage per case: 1, 1, 1, 0 -> mean 0.75.
         assertThat(report.meanAnswerTermCoverage()).isEqualTo(0.75);
         assertThat(report.refusalAccuracy()).isEqualTo(0.75);
-        assertThat(report.summary()).contains("2/4 passed (50%)");
+        assertThat(report.meanFaithfulness()).isEqualTo(1.0);
+        assertThat(report.summary()).contains("2/4 passed (50%)", "faithfulness 1.00");
     }
 
     @Test
@@ -166,5 +219,10 @@ class EvalHarnessTest {
 
         assertThat(report.passRate()).isEqualTo(1.0);
         assertThat(report.summary()).contains("2/2 passed (100%)");
+        // The stub chat model returns a canned sentence, not grounded text,
+        // and faithfulness says so plainly: 0.0 for the answered case, 1.0
+        // for the refusal. It still passes because it invents no numbers.
+        assertThat(report.results().get(0).faithfulness()).isZero();
+        assertThat(report.meanFaithfulness()).isEqualTo(0.5);
     }
 }

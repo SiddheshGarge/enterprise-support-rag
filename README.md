@@ -108,11 +108,21 @@ results reproduce offline and in CI:
   (case-insensitive).
 - **Refusal correctness** — the service refuses exactly on the cases the
   documents do not cover, and answers the ones they do.
+- **Faithfulness** — fraction of the answer's content terms (stopwords
+  removed, case-insensitive, simple plurals normalised) present in the
+  retrieved chunks, with the unsupported terms listed per case. It is a
+  lexical proxy, not an LLM judge: honest paraphrase scores below 1.0, so it
+  is a regression signal to triage, not a hard gate.
 
-A case passes only when all three are perfect; partial scores and the missing
+A case passes only when citation recall, answer-term coverage and refusal
+correctness are perfect **and** the answer contains no number absent from the
+retrieved context — a hallucinated figure (30 days when the policy says 24)
+has no innocent explanation, unlike a synonym. Partial scores and the missing
 citations/terms are reported per case, and the report aggregates pass rate and
 mean scores with a one-line `summary()` for CI logs. Answering a refusal case
-scores zero — that is the hallucination the guardrail exists to prevent.
+scores zero — that is the hallucination the guardrail exists to prevent. The
+retrieved chunk text travels on the internal `Answer` record for scoring; the
+API response still exposes only the answer and its citations.
 
 Cases live in a JSON Lines golden set (`src/main/resources/eval/golden-set.jsonl`,
 one case per line, `#` comments allowed) loaded by `eval/GoldenSetLoader`, so
@@ -124,8 +134,8 @@ the score means.
 ## Roadmap
 
 - [x] Ingestion, chunking, embeddings, vector search, cited answers, guardrails
-- [ ] Evaluation harness — core scoring (citation recall / answer-term coverage /
-  refusal correctness) and JSONL golden-set loading done; faithfulness scoring next
+- [x] Evaluation harness — citation recall / answer-term coverage / refusal
+  correctness / faithfulness scoring and JSONL golden-set loading
 - [ ] Observability: token/cost metrics, retrieval tracing (Micrometer + OpenTelemetry)
 - [ ] Hybrid search (BM25 + vector) and re-ranking
 - [ ] Streaming responses and conversation memory

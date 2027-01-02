@@ -95,7 +95,27 @@ bag-of-words), a fixed-response chat model and an in-memory vector store.
   `top-k` and threshold are externalised in `application.yml` and validated at
   startup, so a misconfigured value fails fast instead of silently retrieving
   nothing (or everything).
+- **Chunking.** Ingestion splits each document with Spring AI's
+  `TokenTextSplitter` (400-token chunks, 100-char minimum) and stamps every
+  chunk with the document's `title`/`source` metadata before indexing, so a
+  retrieved chunk always knows which document it came from. The ingest
+  response reports the real number of chunks handed to the vector store.
 - **Actuator** health/metrics endpoints exposed for production monitoring.
+
+## Project layout
+
+```
+src/main/java/io/github/siddheshgarge/supportrag/
+  api/         SupportController — /api/documents, /api/chat, /api/health
+  ingestion/   IngestionService — chunk, stamp metadata, index
+  rag/         RagChatService — similarity search, grounded prompt, citations
+  eval/        EvalHarness, GoldenSetLoader, FaithfulnessScorer, EvalCase
+  config/      StubModelConfig — offline stub models (stub profile)
+src/main/resources/
+  application.yml        real mode: OpenAI + pgvector, retrieval settings
+  application-stub.yml   stub profile: offline models, lower threshold
+  eval/golden-set.jsonl  sample golden set for the eval harness
+```
 
 ## Evaluation
 
@@ -145,6 +165,13 @@ the score means.
 ```bash
 mvn test   # fully offline: stub models + in-memory vector store
 ```
+
+46 tests, no network or API key needed. Coverage by area: ingestion chunking
+and per-chunk metadata, the refusal guardrail (chat model never called below
+threshold), citation de-duplication, retrieval-setting propagation and startup
+validation, API validation (blank/oversized input returns `400`), and the eval
+harness (citation recall, answer-term coverage, refusal correctness,
+faithfulness, strict golden-set loading).
 
 ## License
 
